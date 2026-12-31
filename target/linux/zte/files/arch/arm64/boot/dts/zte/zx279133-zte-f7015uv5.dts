@@ -54,6 +54,8 @@
  * promoted to sysupgrade-capable status.
  */
 
+/dts-v1/;
+
 #include <dt-bindings/leds/common.h>
 #include "zx279133-xgpon-onu.dtsi"
 
