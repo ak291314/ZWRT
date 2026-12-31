@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause
+/*
+ * Device Tree for China Unicom ZTE ZXHN F7015UV5-G (HW V3.0, vid=3, 133L)
+ *
+ * Board facts collected from live device (2026-12-31) and full SPI-NAND dump:
+ *  - SoC:      ZTE ZXIC ZX279133X (device DTS "ZTE 133L", bdinfo compatible
+ *              "zxic,zx279133L-board", dual Cortex-A53), 512 MiB DDR @
+ *              0x80000000, ttyAMA0 @ 115200, cmdline:
+ *              "console=ttyAMA0,115200n8 patch=9ff70000 bootsel=0 swiotlb=128
+ *               vid=3 pcie_pme=nomsi root=/dev/mtdblock12 ro rootfstype=jffs2
+ *               mem=512M;"
+ *  - U-Boot:   V3.0.0P1N4 20260708173208, bootcmd=zxboot, bootdelay=1,
+ *              fdt_high=84000000, fdtcontroladdr=9ee65390,
+ *              kernel1 holds a 0x99999999-wrapped FIT image.
+ *  - Flash:    256 MiB SPI-NAND on &spifc (128 KiB eraseblock, 128 B OOB).
+ *              Factory mtdparts (identical in U-Boot printenv/mtd list and
+ *              /proc/mtd):
+ *                0x00000000..0x00380000  u-boot          3.5 MiB (RO)
+ *                0x00380000..0x00580000  others          2 MiB   (RO)
+ *                0x00580000..0x00780000  parameter tags  2 MiB   (RO,
+ *                                        TAGH0201 + bob_GN28L96_gpon.bin)
+ *                0x00780000..0x00980000  wlan            2 MiB   (RO)
+ *                0x00980000..0x01180000  usercfg         8 MiB   (RO,
+ *                                        F7015UV5_GN28L97_GPON_WOKL_*.bin)
+ *                0x01180000..0x01780000  preplugin       6 MiB   (RO)
+ *                0x01780000..0x04780000  kernel1         48 MiB
+ *                0x04780000..0x07780000  kernel2         48 MiB
+ *                0x07780000..0x08780000  framework       16 MiB
+ *                0x08780000..0x09780000  framework1      16 MiB
+ *                0x09780000..0x0ff00000  plugin_data     103.5 MiB
+ *                0x0ff00000..0x10000000  unallocated BBT 1 MiB   (RO)
+ *              ZWRT layout reclaims kernel1 + kernel2 + framework +
+ *              framework1 + plugin_data (0x01780000..0x0ff00000):
+ *                0x01780000..0x02780000  kernel          16 MiB  (bare FIT)
+ *                0x02780000..0x0ff00000  ubi             215.5 MiB
+ *                                        (linux,ubi: rootfs + rootfs_data)
+ *              All 23.5 MiB of factory boot/calibration/config partitions and
+ *              the top 1 MiB BBT region stay untouched and read-only.
+ *  - Ethernet: Homologous with the supported F7015UV3b (vid=80):
+ *              1x 2.5GbE Clause-45 external PHY @ MDIO0 PHY 1 -> XMAC0/XPCS0
+ *              -> lan1 (Realtek RTL8221B/RTL8226B, active-low reset on
+ *              gpio0.8, 50ms/300ms) + 3x 1GbE internal GE PHYs -> lan2..lan4
+ *              + dual USB. Confirm with U-Boot "mii info" on first boot.
+ *  - Upstream PON: Semtech GN28L97 BOSA with bob_GN28L96_gpon.bin caldata in
+ *              "parameter tags" / "usercfg", same as zte_f7015uv3b. Optical
+ *              DDM I2C1 pads p0-8/p0-9 (gpio0.9 SCL / gpio0.10 SDA),
+ *              pad config 0x10e20058=0x228420a2, 0x10e2006c=0x228a2890,
+ *              laser TX power-down gpio2.2 (active-low).
+ *  - Wi-Fi:    Unpopulated (no PCIe/WOE platform devices, "wlan" holds no
+ *              WLAN caldata).
+ *
+ * NOTE: Initial memory-only profile (IMAGES := in .mk). Front-panel LED GPIOs
+ * are marked Candidate and must be verified on live hardware before being
+ * promoted to sysupgrade-capable status.
+ */
+
+#include <dt-bindings/leds/common.h>
+#include "zx279133-xgpon-onu.dtsi"
+
+/ {
+	model = "ZTE ZXHN F7015UV5-G";
+	compatible = "zte,f7015uv5", "zte,zxhn-f7015uv5", "zte,f7015uv5g",
+		     "zte,zx279133";
+
+	/*
+	 * Candidate (pending live vid=3 LED probe): F7015UV3b / F7005MV3 /
+	 * F7015TV3 share gpio4.2..gpio4.5 (active-low) for LAN1..4 and
+	 * gpio3.14 for PON. F7015UV5-G board DTS exports led_lan0..led_lan2
+	 * instead, so drive these only after visual confirmation.
+	 */
+	leds {
+		compatible = "gpio-leds";
+
+		led-pon {
+			function = "pon";
+			color = <LED_COLOR_ID_GREEN>;
+			gpios = <&gpio3 14 GPIO_ACTIVE_LOW>;
+			default-state = "off";
+		};
+
+		led-lan1 {
+			function = "lan1";
+			color = <LED_COLOR_ID_GREEN>;
+			gpios = <&gpio4 2 GPIO_ACTIVE_LOW>;
+			default-state = "off";
+		};
+
+		led-lan2 {
+			function = "lan2";
+			color = <LED_COLOR_ID_GREEN>;
+			gpios = <&gpio4 3 GPIO_ACTIVE_LOW>;
+			default-state = "off";
+		};
+
+		led-lan3 {
+			function = "lan3";
+			color = <LED_COLOR_ID_GREEN>;
+			gpios = <&gpio4 4 GPIO_ACTIVE_LOW>;
+			default-state = "off";
+		};
+
+		led-lan4 {
+			function = "lan4";
+			color = <LED_COLOR_ID_GREEN>;
+			gpios = <&gpio4 5 GPIO_ACTIVE_LOW>;
+			default-state = "off";
+		};
+	};
+
+	reserved-memory {
+		/* Non-Wi-Fi ONU: no woe_ddr_reserved @ 0x93000000.
+		 * EL3 Secure Monitor / PSCI resident region (patch=9ff70000). */
+		secmon_reserved: buffer@9ff70000 {
+			reg = <0x0 0x9ff70000 0x0 0x00090000>;
+			no-map;
+		};
+	};
+
+	soc {
+		bdinfo@0 {
+			compatible = "zxic,zx279133-board", "zxic,zx-board";
+			board_info_id = <0x03>;
+			board_info_name = "F7015UV5", "V3.0";
+			outerphy_desc_name = "", "phy_RTL8226", "";
+		};
+	};
+};
+
+&pinctrl {
+	zte,pad-cfg = <0x58 0x228420a2>,
+		      <0x6c 0x228a2890>;
+};
+
+&pwm_pins {
+	pins = "p0-13";
+};
+
+&pon_i2c {
+	scl-gpios = <&gpio0 9 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+	sda-gpios = <&gpio0 10 (GPIO_ACTIVE_HIGH | GPIO_OPEN_DRAIN)>;
+};
+
+&usb2 {
+	status = "okay";
+};
+
+&mdio0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&mdio0_pins>;
+
+	reset-gpios = <&gpio0 8 GPIO_ACTIVE_LOW>;
+	reset-delay-us = <50000>;
+	reset-post-delay-us = <300000>;
+
+	rtl8221b: ethernet-phy@1 {
+		compatible = "ethernet-phy-ieee802.3-c45";
+		reg = <0x1>;
+	};
+};
+
+&mdio1 {
+	status = "disabled";
+};
+
+&nppt {
+	label = "lan1";
+	phy-handle = <&rtl8221b>;
+};
+
+&direct_ge_ports {
+	port@1 {
+		label = "lan2";
+	};
+
+	port@2 {
+		label = "lan3";
+	};
+
+	port@3 {
+		label = "lan4";
+	};
+};
+
+&pon_port {
+	txp-gpios = <&gpio2 2 GPIO_ACTIVE_LOW>;
+};
+
+&spifc {
+	spi-max-frequency = <50000000>;
+	status = "okay";
+
+	flash@0 {
+		compatible = "spi-nand";
+		reg = <0>;
+		partitions-only;
+		spi-max-frequency = <50000000>;
+		spi-tx-bus-width = <1>;
+		spi-rx-bus-width = <1>;
+
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <1>;
+			#size-cells = <1>;
+
+			partition@0 {
+				label = "u-boot";
+				reg = <0x00000000 0x00380000>;
+				read-only;
+			};
+
+			partition@380000 {
+				label = "others";
+				reg = <0x00380000 0x00200000>;
+				read-only;
+			};
+
+			partition@580000 {
+				label = "parameter tags";
+				reg = <0x00580000 0x00200000>;
+				read-only;
+			};
+
+			partition@780000 {
+				label = "wlan";
+				reg = <0x00780000 0x00200000>;
+				read-only;
+			};
+
+			partition@980000 {
+				label = "usercfg";
+				reg = <0x00980000 0x00800000>;
+				read-only;
+			};
+
+			partition@1180000 {
+				label = "preplugin";
+				reg = <0x01180000 0x00600000>;
+				read-only;
+			};
+
+			/*
+			 * Reclaimed factory kernel1 + kernel2 + framework +
+			 * framework1 + plugin_data (0x01780000..0x0ff00000):
+			 *  - kernel (16 MiB  @ 0x01780000): bare FIT (.itb)
+			 *  - ubi    (215.5 MiB @ 0x02780000): dynamic UBI
+			 */
+			partition@1780000 {
+				label = "kernel";
+				reg = <0x01780000 0x01000000>;
+			};
+
+			partition@2780000 {
+				compatible = "linux,ubi";
+				label = "ubi";
+				reg = <0x02780000 0x0d780000>;
+			};
+
+			partition@ff00000 {
+				label = "bbt_reserved";
+				reg = <0x0ff00000 0x00100000>;
+				read-only;
+			};
+		};
+	};
+};
