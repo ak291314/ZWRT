@@ -65,6 +65,15 @@
 		     "zte,zx279133";
 
 	/*
+	 * CONFIG_CMDLINE_FORCE=y on zx279133; the ZWRT of/fdt patch prefers
+	 * /chosen/zxic,bootargs. initcall_debug pinpoints the last initcall
+	 * before the asynchronous SError seen on first RAM boot.
+	 */
+	chosen {
+		zxic,bootargs = "earlycon console=ttyAMA0,115200n8 rootfstype=squashfs ro rootwait initcall_debug ignore_loglevel loglevel=8";
+	};
+
+	/*
 	 * Candidate (pending live vid=3 LED probe): F7015UV3b / F7005MV3 /
 	 * F7015TV3 share gpio4.2..gpio4.5 (active-low) for LAN1..4 and
 	 * gpio3.14 for PON. F7015UV5-G board DTS exports led_lan0..led_lan2
@@ -158,6 +167,22 @@
 		compatible = "ethernet-phy-ieee802.3-c45";
 		reg = <0x1>;
 	};
+};
+
+/* Live U-Boot "mii info" + kernel MDIO probe on F7015UV5-G (vid=3):
+ * 3x 1GbE internal GE PHYs (OUI 0x212E54) sit at MDIO0 0x0A/0x0B/0x0C,
+ * not the 0x0B/0x0C/0x0D assumed by zx279133-xgpon-onu.dtsi.
+ * 2.5GbE C45 RTL8221B remains at MDIO0 0x01. */
+&phy11 {
+	reg = <0xa>;
+};
+
+&phy12 {
+	reg = <0xb>;
+};
+
+&phy13 {
+	reg = <0xc>;
 };
 
 &mdio1 {
