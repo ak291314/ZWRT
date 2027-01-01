@@ -481,6 +481,10 @@ static void nnp_xmac_reset_pulse(struct nnp_priv *priv)
 	u32 mask = nnp_xmac_reset_bit(priv);
 	u32 val = readl(reset);
 
+	if (priv->dev)
+		dev_info(priv->dev,
+			 "NNP_XMAC_TRACE: reset_pulse mask=0x%08x val=0x%08x\n",
+			 mask, val);
 	writel(val & ~mask, reset);
 	usleep_range(1718, 1818);
 	writel(val | mask, reset);
@@ -1109,6 +1113,8 @@ int nnp_xmac_probe_init(struct nnp_priv *priv, struct net_device *ndev)
 	int ret;
 
 	priv->serdes_interface = PHY_INTERFACE_MODE_NA;
+	dev_info(dev, "NNP_XMAC_TRACE: primary probe entry pcs_prop=%d\n",
+		 of_property_read_bool(dev->of_node, "pcs-handle"));
 	pcs_np = of_parse_phandle(dev->of_node, "pcs-handle", 0);
 	if (!pcs_np)
 		return 0; /* Board without XPCS primary port: fallback mode */
@@ -1719,6 +1725,8 @@ int nnp_comp_xmac_probe_init(struct nnp_priv *priv)
 	struct device_node *pcs_np;
 	int ret;
 
+	dev_info(dev, "NNP_XMAC_TRACE: companion probe entry own=%d\n",
+		 priv->comp_own_xmac);
 	mutex_init(&priv->comp_xmac_lock);
 	INIT_DELAYED_WORK(&priv->comp_link_work, nnp_comp_xmac_link_work_fn);
 	if (!priv->comp_own_xmac)
