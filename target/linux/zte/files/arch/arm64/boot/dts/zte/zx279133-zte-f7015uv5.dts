@@ -200,9 +200,17 @@
 	status = "disabled";
 };
 
+/*
+ * F7015UV5-G boots with secure boot (EL3 secure monitor at patch=9ff70000).
+ * The bare-metal NPPT/BMU/TM/SE cold reset in nnp_hw_cold_reset_tm_se_locked()
+ * triggers an immediate secure-boot reset back to the ROM loader on
+ * `insmod nnp`. U-Boot already brings up NPPT in sec mode, so let the driver
+ * skip the non-secure cold reset on this board.
+ */
 &nppt {
 	label = "lan1";
 	phy-handle = <&rtl8221b>;
+	zte,skip-nnp-cold-reset;
 };
 
 &direct_ge_ports {
