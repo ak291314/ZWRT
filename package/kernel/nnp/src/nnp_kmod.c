@@ -7770,20 +7770,22 @@ static int nnp_plat_probe(struct platform_device *pdev)
 	 * declare "zte,skip-nnp-cold-reset" in the NPPT node; U-Boot has
 	 * already initialised NPPT in sec mode.
 	 */
-	if (!of_property_read_bool(dev->of_node, "zte,skip-nnp-cold-reset")) {
-		mutex_lock(&priv->datapath_lock);
-		mutex_lock(&priv->np_ind_lock);
-		ret = nnp_hw_cold_reset_tm_se_locked(priv);
-		if (!ret)
-			nnp_hw_prepare_gephy_smac(priv);
-		mutex_unlock(&priv->np_ind_lock);
-		mutex_unlock(&priv->datapath_lock);
-		if (ret) {
-			dev_err(dev, "nnp bare-metal cold reset failed: %d\n", ret);
-			goto err_rx_pool;
-		}
-	} else {
-		dev_info(dev, "skip bare-metal NPPT/TM/SE cold reset (board quirk)\n");
+	/* Board quirk: nnp_hw.c checks "zte,skip-nnp-cold-reset" and skips
+	 * only SYS_SOFT_RESET BIT(31), keeping BIT(4)/gate refs/SIPC/GREG/BMU
+	 * so the exact secure-boot reset trigger can be located.
+	 */
+	dev_info(dev, "NNP_COLD_SPLIT: enter cold reset (hw skips BIT(31))\n");
+	mutex_lock(&priv->datapath_lock);
+	mutex_lock(&priv->np_ind_lock);
+	ret = nnp_hw_cold_reset_tm_se_locked(priv);
+	if (!ret)
+		nnp_hw_prepare_gephy_smac(priv);
+	mutex_unlock(&priv->np_ind_lock);
+	mutex_unlock(&priv->datapath_lock);
+	dev_info(dev, "NNP_COLD_SPLIT: cold reset returned %d\n", ret);
+	if (ret) {
+		dev_err(dev, "nnp bare-metal cold reset failed: %d\n", ret);
+		goto err_rx_pool;
 	}
 
 	dev_info(dev, "NNP_STAGE 5: cold-reset block done\n");
@@ -7839,6 +7841,7 @@ static int nnp_plat_probe(struct platform_device *pdev)
 		goto err_quiesce;
 	}
 	SET_NETDEV_DEV(ndev, dev);
+	dev_info(dev, "NNP_STAGE 10a: alloc_etherdev done\n");
 	if (!of_property_read_string(dev->of_node, "label", &label) &&
 	    label && label[0] && dev_valid_name(label))
 		strscpy(ndev->name, label, IFNAMSIZ);
