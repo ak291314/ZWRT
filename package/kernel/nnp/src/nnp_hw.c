@@ -2103,12 +2103,16 @@ out_unlock:
 	return ret;
 }
 
+#define NNP_COLD_STEP(p, id) \
+	do { if ((p)->dev) dev_info((p)->dev, "NNP_COLD_SPLIT: step %02d\n", (id)); } while (0)
+
 static int nnp_tm_and_se_prepare(struct nnp_priv *priv)
 {
 	u32 val, gate;
 	unsigned int i;
 	int ret;
 
+	NNP_COLD_STEP(priv, 1);
 	if (!priv->is_zx279132 && priv->idm_cci) {
 		(void)regmap_write(priv->idm_cci, 0, 0x00200020U);
 		(void)regmap_write(priv->idm_cci, 4, 0x00200020U);
@@ -2118,6 +2122,7 @@ static int nnp_tm_and_se_prepare(struct nnp_priv *priv)
 	val &= ~BIT(4);
 	writel(val, priv->nppt_base + NNP_SYS_SOFT_RESET);
 	usleep_range(400, 450);
+	NNP_COLD_STEP(priv, 2);
 	if (priv->dev &&
 	    of_property_read_bool(priv->dev->of_node,
 				  "zte,skip-nnp-cold-reset")) {
@@ -2132,6 +2137,7 @@ static int nnp_tm_and_se_prepare(struct nnp_priv *priv)
 		writel(val, priv->nppt_base + NNP_SYS_SOFT_RESET);
 	}
 	nnp_gate_refs_reset(priv);
+	NNP_COLD_STEP(priv, 4);
 
 	writel((readl(priv->nppt_base + NNP_SIPC_CFG) & ~GENMASK(2, 0)) | 0x3U,
 	       priv->nppt_base + NNP_SIPC_CFG);
@@ -2154,6 +2160,7 @@ static int nnp_tm_and_se_prepare(struct nnp_priv *priv)
 	usleep_range(200, 250);
 	writel(readl(priv->nppt_base + NNP_SYS_SOFT_RESET) | BIT(4),
 	       priv->nppt_base + NNP_SYS_SOFT_RESET);
+	NNP_COLD_STEP(priv, 5);
 	if (ret)
 		return ret;
 
@@ -2179,18 +2186,23 @@ static int nnp_tm_and_se_prepare(struct nnp_priv *priv)
 	writel((readl(priv->nppt_base + NNP_DMA_RDSE_GAP) &
 		~GENMASK(14, 10)) | FIELD_PREP(GENMASK(14, 10), 8U),
 	       priv->nppt_base + NNP_DMA_RDSE_GAP);
+	NNP_COLD_STEP(priv, 6);
 
 	nnp_bmu_prepare(priv);
+	NNP_COLD_STEP(priv, 7);
 
 	ret = nnp_qmg_prepare_locked(priv);
 	if (ret)
 		return ret;
+	NNP_COLD_STEP(priv, 8);
 
 	nnp_sopc_prepare_locked(priv);
+	NNP_COLD_STEP(priv, 9);
 
 	ret = nnp_red_prepare_locked(priv);
 	if (ret)
 		return ret;
+	NNP_COLD_STEP(priv, 10);
 
 	writel((readl(priv->nppt_base + NNP_SSCH_CFG) & ~GENMASK(13, 0)) |
 	       0x3002U, priv->nppt_base + NNP_SSCH_CFG);
@@ -2223,12 +2235,14 @@ static int nnp_tm_and_se_prepare(struct nnp_priv *priv)
 		writel(250000000U, priv->nppt_base + NNP_SSCH_AGING_TIME);
 	}
 	nnp_nppt_gate_put(priv, gate);
+	NNP_COLD_STEP(priv, 11);
 	if (ret)
 		return ret;
 
 	ret = nnp_usch_and_uopc_prepare_locked(priv);
 	if (ret)
 		return ret;
+	NNP_COLD_STEP(priv, 12);
 
 	ret = readl_poll_timeout_atomic(priv->pps_base + NNP_SE_PARSER_RAM_DONE,
 					val, (val & GENMASK(4, 0)) == GENMASK(4, 0),
@@ -2239,6 +2253,7 @@ static int nnp_tm_and_se_prepare(struct nnp_priv *priv)
 					val, val & BIT(0), 1, 1000);
 	if (ret)
 		return ret;
+	NNP_COLD_STEP(priv, 13);
 	writel((readl(priv->pps_base + NNP_SE_PARSER_DEBUG_CFG) &
 		~GENMASK(1, 0)) | 1U,
 	       priv->pps_base + NNP_SE_PARSER_DEBUG_CFG);
@@ -2285,6 +2300,7 @@ static int nnp_tm_and_se_prepare(struct nnp_priv *priv)
 		       priv->pps_base + NNP_SE_ALG_HASH_DEPTH1);
 	}
 
+	NNP_COLD_STEP(priv, 14);
 	return nnp_se_plcr_init(priv);
 }
 
@@ -2570,15 +2586,18 @@ int nnp_hw_cold_reset_tm_se_locked(struct nnp_priv *priv)
 	u32 agclk;
 	int ret;
 
+	NNP_COLD_STEP(priv, 15);
 	ret = nnp_tm_and_se_prepare(priv);
 	if (ret)
 		return ret;
+	NNP_COLD_STEP(priv, 16);
 	agclk = nnp_pps_agclk_get(priv, NNP_PPS_AGCLK_SE_STAT_PLCR);
 	writel(readl(priv->pps_base + NNP_SE_STAT_RUNTIME_CFG) | GENMASK(7, 0),
 	       priv->pps_base + NNP_SE_STAT_RUNTIME_CFG);
 	if (!priv->is_zx279132)
 		writel(readl(priv->pps_base + NNP_SE_PARSER_G988_CFG) | BIT(1),
 		       priv->pps_base + NNP_SE_PARSER_G988_CFG);
+	NNP_COLD_STEP(priv, 17);
 	nnp_pps_agclk_put(priv, agclk);
 	return 0;
 }
