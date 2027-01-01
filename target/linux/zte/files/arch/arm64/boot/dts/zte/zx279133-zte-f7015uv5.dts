@@ -70,7 +70,7 @@
 	 * before the asynchronous SError seen on first RAM boot.
 	 */
 	chosen {
-		zxic,bootargs = "earlycon console=ttyAMA0,115200n8 rootfstype=squashfs ro rootwait initcall_debug ignore_loglevel loglevel=8";
+		zxic,bootargs = "earlycon console=ttyAMA0,115200n8 rootfstype=squashfs ro rootwait initcall_debug ignore_loglevel loglevel=8 nnp.defer_fw=1";
 	};
 
 	/*
