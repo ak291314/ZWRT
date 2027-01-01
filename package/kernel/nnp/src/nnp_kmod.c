@@ -7554,6 +7554,7 @@ static int nnp_plat_probe(struct platform_device *pdev)
 	bool primary_registered = false;
 	int ret;
 
+	dev_info(dev, "NNP_STAGE 0: probe entry\n");
 	vpriv = devm_kzalloc(dev, sizeof(*vpriv), GFP_KERNEL);
 	if (!vpriv)
 		return -ENOMEM;
@@ -7664,6 +7665,7 @@ static int nnp_plat_probe(struct platform_device *pdev)
 	if (ret)
 		goto err_vfree;
 	vpriv->clocks_enabled_by_us = true;
+	dev_info(dev, "NNP_STAGE 1: clocks enabled\n");
 
 	priv->nppt_base = devm_platform_ioremap_resource(pdev, 0);
 	if (IS_ERR(priv->nppt_base)) {
@@ -7693,6 +7695,7 @@ static int nnp_plat_probe(struct platform_device *pdev)
 	if (ret)
 		goto err_clk;
 
+	dev_info(dev, "NNP_STAGE 2: ioremap + rmem mapped\n");
 	priv->pon_route = syscon_regmap_lookup_by_phandle(dev->of_node,
 							  "zte,pon-route");
 	if (IS_ERR(priv->pon_route))
@@ -7708,6 +7711,7 @@ static int nnp_plat_probe(struct platform_device *pdev)
 	if (vpriv->has_pon_hw)
 		priv->has_pon_port = true;
 
+	dev_info(dev, "NNP_STAGE 3: pon hw mapped\n");
 	ret = dma_set_mask_and_coherent(dev, DMA_BIT_MASK(32));
 	if (ret)
 		goto err_clk;
@@ -7729,6 +7733,7 @@ static int nnp_plat_probe(struct platform_device *pdev)
 			dev, NNP_IDM_Q0_SLOTS * NNP_IDM_Q0_SLOT_BYTES,
 			&priv->q0_tx_dma, GFP_KERNEL);
 	}
+	dev_info(dev, "NNP_STAGE 4: dma buffers ready\n");
 	if (!priv->rx_descs || !priv->rx_normal_bp || !priv->tx_descs ||
 	    (priv->has_pon_port && !priv->q0_tx_buf)) {
 		ret = -ENOMEM;
@@ -7781,11 +7786,13 @@ static int nnp_plat_probe(struct platform_device *pdev)
 		dev_info(dev, "skip bare-metal NPPT/TM/SE cold reset (board quirk)\n");
 	}
 
+	dev_info(dev, "NNP_STAGE 5: cold-reset block done\n");
 	nnp_populate_hw_ops(&hw_ops);
 	ret = nnp_drv_init(vpriv->v2_drv, vpriv->caps->chip_id,
 			      &hw_ops, vpriv);
 	if (ret)
 		goto err_quiesce;
+	dev_info(dev, "NNP_STAGE 6: nnp_drv_init done\n");
 	vpriv->v2_drv->pon_hw_port = priv->pon_hw_port;
 	(void)nnp_drv_set_plcr_clk_hz(vpriv->v2_drv,
 				      nnp_live_plcr_clk_hz(priv));
@@ -7794,16 +7801,19 @@ static int nnp_plat_probe(struct platform_device *pdev)
 	if (ret)
 		goto err_quiesce;
 
+	dev_info(dev, "NNP_STAGE 7: ext_hooks done\n");
 	ret = nnp_wifi_accel_init(vpriv);
 	if (ret)
 		goto err_quiesce;
 
+	dev_info(dev, "NNP_STAGE 8: wifi_accel done\n");
 #ifdef NNP_HAS_XLATE_OFFLOAD
 	ret = nnp_xlate_offload_init(vpriv);
 	if (ret)
 		goto err_quiesce;
 #endif
 
+	dev_info(dev, "NNP_STAGE 9: xlate_offload done\n");
 	if (fw_name && fw_name[0])
 		def_fw = fw_name;
 	else if (priv->has_pon_port)
@@ -7821,6 +7831,7 @@ static int nnp_plat_probe(struct platform_device *pdev)
 			goto err_quiesce;
 		}
 	}
+	dev_info(dev, "NNP_STAGE 10: defer_fw block done\n");
 
 	ndev = alloc_etherdev(sizeof(*np));
 	if (!ndev) {
@@ -7855,6 +7866,7 @@ static int nnp_plat_probe(struct platform_device *pdev)
 		goto err_free_ndev;
 	}
 
+	dev_info(dev, "NNP_STAGE 11: xmac probe done\n");
 	spin_lock_init(&vpriv->rx_bp_lock);
 	priv->rx_irq = platform_get_irq_byname(pdev, "rx");
 	priv->local_irq = platform_get_irq_byname(pdev, "local-test");
@@ -7927,6 +7939,7 @@ static int nnp_plat_probe(struct platform_device *pdev)
 				(num_online_cpus() > 1 ? 1 : 0),
 				dev_to_node(dev))));
 	}
+	dev_info(dev, "NNP_STAGE 12: idm rings ready\n");
 	/* FG-092: Initialize `v2_ft` BEFORE `register_netdev`! */
 	ret = nnp_flow_offload_init(vpriv, hw_flow_offload);
 	if (ret)
@@ -7936,6 +7949,7 @@ static int nnp_plat_probe(struct platform_device *pdev)
 	if (ret)
 		goto err_idm_irq;
 	primary_registered = true;
+	dev_info(dev, "NNP_STAGE 13: register_netdev done\n");
 	if (priv->combo_capable) {
 		if (sysfs_create_group(&ndev->dev.kobj,
 				       &nnp_combo_attr_group) == 0)
