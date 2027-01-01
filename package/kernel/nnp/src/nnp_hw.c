@@ -2115,9 +2115,17 @@ static int nnp_tm_and_se_prepare(struct nnp_priv *priv)
 	int ret;
 
 	NNP_COLD_STEP(priv, 1);
-	if (!priv->is_zx279132 && priv->idm_cci) {
+	if (!priv->is_zx279132 && priv->idm_cci &&
+	    !(priv->dev &&
+	      of_property_read_bool(priv->dev->of_node,
+				    "zte,skip-nnp-cold-reset"))) {
 		(void)regmap_write(priv->idm_cci, 0, 0x00200020U);
 		(void)regmap_write(priv->idm_cci, 4, 0x00200020U);
+	} else if (priv->dev &&
+		   of_property_read_bool(priv->dev->of_node,
+					 "zte,skip-nnp-cold-reset")) {
+		dev_info(priv->dev,
+			 "NNP_COLD_SPLIT: quirk active, skip IDM_CCI 0x10e00078/7c writes\n");
 	}
 
 	val = readl(priv->nppt_base + NNP_SYS_SOFT_RESET);
