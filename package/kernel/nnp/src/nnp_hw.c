@@ -2105,6 +2105,8 @@ out_unlock:
 
 #define NNP_COLD_STEP(p, id) \
 	do { if ((p)->dev) dev_info((p)->dev, "NNP_COLD_SPLIT: step %02d\n", (id)); } while (0)
+#define NNP_COLD_TAG(p, tag) \
+	do { if ((p)->dev) dev_info((p)->dev, "NNP_COLD_SPLIT: %s\n", (tag)); } while (0)
 
 static int nnp_tm_and_se_prepare(struct nnp_priv *priv)
 {
@@ -2119,30 +2121,33 @@ static int nnp_tm_and_se_prepare(struct nnp_priv *priv)
 	}
 
 	val = readl(priv->nppt_base + NNP_SYS_SOFT_RESET);
-	val &= ~BIT(4);
-	writel(val, priv->nppt_base + NNP_SYS_SOFT_RESET);
-	usleep_range(400, 450);
-	NNP_COLD_STEP(priv, 2);
 	if (priv->dev &&
 	    of_property_read_bool(priv->dev->of_node,
 				  "zte,skip-nnp-cold-reset")) {
 		dev_info(priv->dev,
-			 "NNP_COLD_SPLIT: skip SYS_SOFT_RESET BIT(31) toggle (val=0x%08x)\n",
+			 "NNP_COLD_SPLIT: quirk active, skip SYS_SOFT_RESET BIT(4)/BIT(31) toggles (val=0x%08x)\n",
 			 val);
 	} else {
+		val &= ~BIT(4);
+		writel(val, priv->nppt_base + NNP_SYS_SOFT_RESET);
+		usleep_range(400, 450);
 		val &= ~BIT(31);
 		writel(val, priv->nppt_base + NNP_SYS_SOFT_RESET);
 		usleep_range(400, 450);
 		val |= BIT(31);
 		writel(val, priv->nppt_base + NNP_SYS_SOFT_RESET);
 	}
+	NNP_COLD_STEP(priv, 2);
+	NNP_COLD_STEP(priv, 3);
 	nnp_gate_refs_reset(priv);
 	NNP_COLD_STEP(priv, 4);
 
+	NNP_COLD_TAG(priv, "tag 04a before SIPC cfg");
 	writel((readl(priv->nppt_base + NNP_SIPC_CFG) & ~GENMASK(2, 0)) | 0x3U,
 	       priv->nppt_base + NNP_SIPC_CFG);
 	writel(0x1042U, priv->nppt_base + NNP_SIPC_RX_GAP);
 
+	NNP_COLD_TAG(priv, "tag 04b before NP_READY poll");
 	ret = readl_poll_timeout_atomic(priv->nppt_base + NNP_NP_READY, val,
 					(val & NNP_NP_READY_MASK) ==
 					NNP_NP_READY_MASK, 100, 40000);
@@ -2158,8 +2163,11 @@ static int nnp_tm_and_se_prepare(struct nnp_priv *priv)
 		ret = 0;
 	}
 	usleep_range(200, 250);
-	writel(readl(priv->nppt_base + NNP_SYS_SOFT_RESET) | BIT(4),
-	       priv->nppt_base + NNP_SYS_SOFT_RESET);
+	NNP_COLD_TAG(priv, "tag 04c before BIT(4) restore");
+	if (!of_property_read_bool(priv->dev->of_node,
+				   "zte,skip-nnp-cold-reset"))
+		writel(readl(priv->nppt_base + NNP_SYS_SOFT_RESET) | BIT(4),
+		       priv->nppt_base + NNP_SYS_SOFT_RESET);
 	NNP_COLD_STEP(priv, 5);
 	if (ret)
 		return ret;
