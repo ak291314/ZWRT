@@ -7759,17 +7759,26 @@ static int nnp_plat_probe(struct platform_device *pdev)
 		}
 	}
 
-	/* Bare-metal cold reset of NPPT / BMU / TM / SE / IRAM (`CP-DBG-01`) */
-	mutex_lock(&priv->datapath_lock);
-	mutex_lock(&priv->np_ind_lock);
-	ret = nnp_hw_cold_reset_tm_se_locked(priv);
-	if (!ret)
-		nnp_hw_prepare_gephy_smac(priv);
-	mutex_unlock(&priv->np_ind_lock);
-	mutex_unlock(&priv->datapath_lock);
-	if (ret) {
-		dev_err(dev, "nnp bare-metal cold reset failed: %d\n", ret);
-		goto err_rx_pool;
+	/* Bare-metal cold reset of NPPT / BMU / TM / SE / IRAM (`CP-DBG-01`)
+	 * Board quirk: on secure-boot boards whose EL3 does not expose TM/SE
+	 * cold-reset registers to non-secure Linux (e.g. ZTE F7015UV5-G),
+	 * declare "zte,skip-nnp-cold-reset" in the NPPT node; U-Boot has
+	 * already initialised NPPT in sec mode.
+	 */
+	if (!of_property_read_bool(dev->of_node, "zte,skip-nnp-cold-reset")) {
+		mutex_lock(&priv->datapath_lock);
+		mutex_lock(&priv->np_ind_lock);
+		ret = nnp_hw_cold_reset_tm_se_locked(priv);
+		if (!ret)
+			nnp_hw_prepare_gephy_smac(priv);
+		mutex_unlock(&priv->np_ind_lock);
+		mutex_unlock(&priv->datapath_lock);
+		if (ret) {
+			dev_err(dev, "nnp bare-metal cold reset failed: %d\n", ret);
+			goto err_rx_pool;
+		}
+	} else {
+		dev_info(dev, "skip bare-metal NPPT/TM/SE cold reset (board quirk)\n");
 	}
 
 	nnp_populate_hw_ops(&hw_ops);
