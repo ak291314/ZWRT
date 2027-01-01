@@ -2118,11 +2118,19 @@ static int nnp_tm_and_se_prepare(struct nnp_priv *priv)
 	val &= ~BIT(4);
 	writel(val, priv->nppt_base + NNP_SYS_SOFT_RESET);
 	usleep_range(400, 450);
-	val &= ~BIT(31);
-	writel(val, priv->nppt_base + NNP_SYS_SOFT_RESET);
-	usleep_range(400, 450);
-	val |= BIT(31);
-	writel(val, priv->nppt_base + NNP_SYS_SOFT_RESET);
+	if (priv->dev &&
+	    of_property_read_bool(priv->dev->of_node,
+				  "zte,skip-nnp-cold-reset")) {
+		dev_info(priv->dev,
+			 "NNP_COLD_SPLIT: skip SYS_SOFT_RESET BIT(31) toggle (val=0x%08x)\n",
+			 val);
+	} else {
+		val &= ~BIT(31);
+		writel(val, priv->nppt_base + NNP_SYS_SOFT_RESET);
+		usleep_range(400, 450);
+		val |= BIT(31);
+		writel(val, priv->nppt_base + NNP_SYS_SOFT_RESET);
+	}
 	nnp_gate_refs_reset(priv);
 
 	writel((readl(priv->nppt_base + NNP_SIPC_CFG) & ~GENMASK(2, 0)) | 0x3U,
@@ -2132,6 +2140,17 @@ static int nnp_tm_and_se_prepare(struct nnp_priv *priv)
 	ret = readl_poll_timeout_atomic(priv->nppt_base + NNP_NP_READY, val,
 					(val & NNP_NP_READY_MASK) ==
 					NNP_NP_READY_MASK, 100, 40000);
+	if (priv->dev)
+		dev_info(priv->dev,
+			 "NNP_COLD_SPLIT: NP_READY val=0x%08x ret=%d\n", val, ret);
+	if (ret && priv->dev &&
+	    of_property_read_bool(priv->dev->of_node,
+				  "zte,skip-nnp-cold-reset")) {
+		dev_warn(priv->dev,
+			 "NNP_COLD_SPLIT: NP_READY timeout (val=0x%08x), continue\n",
+			 val);
+		ret = 0;
+	}
 	usleep_range(200, 250);
 	writel(readl(priv->nppt_base + NNP_SYS_SOFT_RESET) | BIT(4),
 	       priv->nppt_base + NNP_SYS_SOFT_RESET);
